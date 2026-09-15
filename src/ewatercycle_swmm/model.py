@@ -1,4 +1,4 @@
-"""eWaterCycle wrapper for the LeakyBucket model."""
+"""eWaterCycle wrapper for the SWMM model."""
 import json
 from collections.abc import ItemsView
 from pathlib import Path
@@ -10,17 +10,33 @@ from ewatercycle.base.parameter_set import ParameterSet
 from ewatercycle.base.model import ContainerizedModel, eWaterCycleModel, LocalModel
 from ewatercycle.container import ContainerImage
 
-def import_bmi():
-    """"Import BMI, raise useful exception if not found"""
-    try:
-        from ewatercycle.SWMM import SWMM as swmm_bmi
-    except ModuleNotFoundError:
-        msg = (
-            "SWMM bmi package not found, install using: `pip install ewatercycle-swmm`"
-        )
-        raise ModuleNotFoundError(msg)
+_MISSING_BMI_MSG = (
+    "Local SWMM BMI not installed; use SWMM (container) or install swmm-bmi"
+)
 
-    return swmm_bmi
+
+def import_bmi():
+    """Import the local SWMM BMI class.
+
+    Importing this module must never fail because the local BMI package is
+    absent: the plugin is registered as an entry point, so a raise here would
+    break ``import ewatercycle.models`` for every model. When ``swmm_bmi`` is
+    not installed a placeholder is returned that raises only on instantiation,
+    i.e. when someone actually tries to run :class:`SWMMLocal`.
+    """
+    try:
+        from swmm_bmi import SwmmBmi
+    except ModuleNotFoundError:
+
+        class _MissingBmi:
+            """Stand-in for :class:`swmm_bmi.SwmmBmi` when it is not installed."""
+
+            def __init__(self, *args, **kwargs):
+                raise ModuleNotFoundError(_MISSING_BMI_MSG)
+
+        return _MissingBmi
+
+    return SwmmBmi
 
 class SWMMMethods(eWaterCycleModel):
     """The eWatercycle SWMM model.
